@@ -1,0 +1,7 @@
+﻿{
+  "parent": "seasongreenhouse:block/greenhouse_controller",
+  "textures": {
+    "controller": "seasongreenhouse:block/greenhouse_controller_active",
+    "particle": "seasongreenhouse:block/greenhouse_controller_active"
+  }
+}

@@ -1,0 +1,60 @@
+package com.qweasd.seasongreenhouse;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.inventory.MenuType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredItem;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+
+@Mod(SeasonGreenhouse.MODID)
+public class SeasonGreenhouse {
+    public static final String MODID = "seasongreenhouse";
+    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MODID);
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES = DeferredRegister.create(
+        Registries.BLOCK_ENTITY_TYPE, MODID
+    );
+    public static final DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(Registries.MENU, MODID);
+
+    public static final DeferredBlock<GreenhouseControllerBlock> GREENHOUSE_CONTROLLER = BLOCKS.register(
+        "greenhouse_controller",
+        () -> new GreenhouseControllerBlock(BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops())
+    );
+    public static final DeferredItem<BlockItem> GREENHOUSE_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(
+        "greenhouse_controller", GREENHOUSE_CONTROLLER
+    );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GreenhouseControllerBlockEntity>> GREENHOUSE_CONTROLLER_BLOCK_ENTITY =
+        BLOCK_ENTITY_TYPES.register(
+            "greenhouse_controller",
+            () -> BlockEntityType.Builder.of(GreenhouseControllerBlockEntity::new, GREENHOUSE_CONTROLLER.get()).build(null)
+        );
+    public static final DeferredHolder<MenuType<?>, MenuType<GreenhouseControllerMenu>> GREENHOUSE_CONTROLLER_MENU =
+        MENU_TYPES.register("greenhouse_controller", () -> IMenuTypeExtension.create(GreenhouseControllerMenu::new));
+
+    public SeasonGreenhouse(IEventBus modEventBus, ModContainer modContainer) {
+        BLOCKS.register(modEventBus);
+        ITEMS.register(modEventBus);
+        BLOCK_ENTITY_TYPES.register(modEventBus);
+        MENU_TYPES.register(modEventBus);
+        modEventBus.addListener(this::addCreative);
+        modContainer.registerConfig(ModConfig.Type.SERVER, Config.SPEC);
+    }
+
+    private void addCreative(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
+            event.accept(GREENHOUSE_CONTROLLER_ITEM);
+        }
+    }
+}
