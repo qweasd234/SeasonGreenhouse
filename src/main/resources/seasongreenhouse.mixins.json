@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "com.qweasd.seasongreenhouse.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "SeasonalCropGrowthHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

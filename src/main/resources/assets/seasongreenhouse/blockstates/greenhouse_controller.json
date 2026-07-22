@@ -1,0 +1,12 @@
+﻿{
+  "variants": {
+    "enabled=false,facing=north": { "model": "seasongreenhouse:block/greenhouse_controller" },
+    "enabled=false,facing=east":  { "model": "seasongreenhouse:block/greenhouse_controller", "y": 90 },
+    "enabled=false,facing=south": { "model": "seasongreenhouse:block/greenhouse_controller", "y": 180 },
+    "enabled=false,facing=west":  { "model": "seasongreenhouse:block/greenhouse_controller", "y": 270 },
+    "enabled=true,facing=north":  { "model": "seasongreenhouse:block/greenhouse_controller_active" },
+    "enabled=true,facing=east":   { "model": "seasongreenhouse:block/greenhouse_controller_active", "y": 90 },
+    "enabled=true,facing=south":  { "model": "seasongreenhouse:block/greenhouse_controller_active", "y": 180 },
+    "enabled=true,facing=west":   { "model": "seasongreenhouse:block/greenhouse_controller_active", "y": 270 }
+  }
+}
