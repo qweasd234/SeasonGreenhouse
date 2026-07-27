@@ -16,12 +16,53 @@ public final class GreenhouseEnvironmentManager {
     private GreenhouseEnvironmentManager() {
     }
 
-    public static void update(Level level, BlockPos controllerPos, LongSet interior) {
+    public static boolean updateIfUnclaimed(Level level, BlockPos controllerPos, LongSet interior) {
         if (level.isClientSide) {
-            return;
+            return false;
         }
         LevelIndex index = LEVELS.computeIfAbsent(level, ignored -> new LevelIndex());
         long controller = controllerPos.asLong();
+        for (long interiorPos : interior) {
+            if (index.interiorControllers.containsKey(interiorPos)
+                && index.interiorControllers.get(interiorPos) != controller) {
+                clearController(index, controller);
+                return false;
+            }
+        }
+        clearController(index, controller);
+        if (interior.isEmpty()) {
+            return true;
+        }
+        index.controllerInteriors.put(controller, interior);
+        for (long interiorPos : interior) {
+            index.interiorControllers.put(interiorPos, controller);
+        }
+        return true;
+    }
+
+    public static void update(Level level, BlockPos controllerPos, LongSet interior) {
+        updateIfUnclaimed(level, controllerPos, interior);
+    }
+
+    public static boolean isClaimedByOther(Level level, BlockPos controllerPos, LongSet interior) {
+        if (level.isClientSide) {
+            return false;
+        }
+        LevelIndex index = LEVELS.get(level);
+        if (index == null) {
+            return false;
+        }
+        long controller = controllerPos.asLong();
+        for (long interiorPos : interior) {
+            if (index.interiorControllers.containsKey(interiorPos)
+                && index.interiorControllers.get(interiorPos) != controller) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void clearController(LevelIndex index, long controller) {
         LongSet previous = index.controllerInteriors.remove(controller);
         if (previous != null) {
             for (long interiorPos : previous) {
@@ -29,13 +70,6 @@ public final class GreenhouseEnvironmentManager {
                     index.interiorControllers.remove(interiorPos);
                 }
             }
-        }
-        if (interior.isEmpty()) {
-            return;
-        }
-        index.controllerInteriors.put(controller, interior);
-        for (long interiorPos : interior) {
-            index.interiorControllers.put(interiorPos, controller);
         }
     }
 
@@ -62,3 +96,4 @@ public final class GreenhouseEnvironmentManager {
         private final Long2ObjectOpenHashMap<LongSet> controllerInteriors = new Long2ObjectOpenHashMap<>();
     }
 }
+

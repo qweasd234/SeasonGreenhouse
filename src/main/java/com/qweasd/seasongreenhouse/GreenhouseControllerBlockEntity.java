@@ -85,9 +85,12 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
             initialized = true;
         }
         LongSet interior = GreenhouseDetector.detectControllerInterior(level, worldPosition);
+        boolean claimed = GreenhouseEnvironmentManager.updateIfUnclaimed(level, worldPosition, interior);
+        if (!claimed) {
+            interior = it.unimi.dsi.fastutil.longs.LongSets.emptySet();
+        }
         active = !interior.isEmpty();
         interiorSize = interior.size();
-        GreenhouseEnvironmentManager.update(level, worldPosition, interior);
         temperature = approach(temperature, baselineTemperature, 0.10F);
         humidity = approach(humidity, baselineHumidity, 0.20F);
         if (active) {
@@ -178,3 +181,4 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
     private static float clamp(float value, float min, float max) { return Math.max(min, Math.min(max, value)); }
     private static TagKey<Item> itemTag(String path) { return TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath(SeasonGreenhouse.MODID, path)); }
 }
+

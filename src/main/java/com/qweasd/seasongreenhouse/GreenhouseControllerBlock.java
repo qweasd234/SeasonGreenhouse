@@ -44,6 +44,13 @@ public class GreenhouseControllerBlock extends HorizontalDirectionalBlock implem
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
+        if (!context.getLevel().isClientSide) {
+            BlockPos pos = context.getClickedPos();
+            var interior = GreenhouseDetector.detectControllerInterior(context.getLevel(), pos);
+            if (GreenhouseEnvironmentManager.isClaimedByOther(context.getLevel(), pos, interior)) {
+                return null;
+            }
+        }
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
