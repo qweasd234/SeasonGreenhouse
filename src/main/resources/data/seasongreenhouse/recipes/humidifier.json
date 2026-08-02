@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"redstone","pattern":["ICI","IBI","IRI"],"key":{"I":{"item":"minecraft:iron_ingot"},"C":{"item":"minecraft:copper_ingot"},"B":{"item":"minecraft:bucket"},"R":{"item":"minecraft:redstone"}},"result":{"id":"seasongreenhouse:humidifier","count":1}}

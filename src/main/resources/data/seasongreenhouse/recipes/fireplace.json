@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"redstone","pattern":["BBB","BFB","IRI"],"key":{"B":{"item":"minecraft:bricks"},"F":{"item":"minecraft:furnace"},"I":{"item":"minecraft:iron_ingot"},"R":{"item":"minecraft:redstone"}},"result":{"id":"seasongreenhouse:fireplace","count":1}}
