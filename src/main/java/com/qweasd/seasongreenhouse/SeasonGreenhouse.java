@@ -1,11 +1,22 @@
 package com.qweasd.seasongreenhouse;
 
+import com.qweasd.seasongreenhouse.config.Config;
+import com.qweasd.seasongreenhouse.content.block.CoolerBlock;
+import com.qweasd.seasongreenhouse.content.block.DehumidifierBlock;
+import com.qweasd.seasongreenhouse.content.block.FireplaceBlock;
+import com.qweasd.seasongreenhouse.content.block.GreenhouseControllerBlock;
+import com.qweasd.seasongreenhouse.content.block.HumidifierBlock;
+import com.qweasd.seasongreenhouse.content.block.entity.ClimateDeviceBlockEntity;
+import com.qweasd.seasongreenhouse.content.block.entity.GreenhouseControllerBlockEntity;
+import com.qweasd.seasongreenhouse.content.menu.ClimateDeviceMenu;
+import com.qweasd.seasongreenhouse.content.menu.GreenhouseControllerMenu;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -35,13 +46,49 @@ public class SeasonGreenhouse {
     public static final DeferredItem<BlockItem> GREENHOUSE_CONTROLLER_ITEM = ITEMS.registerSimpleBlockItem(
         "greenhouse_controller", GREENHOUSE_CONTROLLER
     );
+    public static final DeferredBlock<FireplaceBlock> FIREPLACE = BLOCKS.register(
+        "fireplace",
+        () -> new FireplaceBlock(BlockBehaviour.Properties.of()
+            .strength(3.5F)
+            .requiresCorrectToolForDrops()
+            .lightLevel(state -> state.getValue(BlockStateProperties.ENABLED) ? 13 : 0))
+    );
+    public static final DeferredBlock<HumidifierBlock> HUMIDIFIER = BLOCKS.register(
+        "humidifier",
+        () -> new HumidifierBlock(BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops())
+    );
+    public static final DeferredBlock<DehumidifierBlock> DEHUMIDIFIER = BLOCKS.register(
+        "dehumidifier",
+        () -> new DehumidifierBlock(BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops())
+    );
+    public static final DeferredBlock<CoolerBlock> COOLER = BLOCKS.register(
+        "cooler",
+        () -> new CoolerBlock(BlockBehaviour.Properties.of().strength(3.5F).requiresCorrectToolForDrops())
+    );
+    public static final DeferredItem<BlockItem> FIREPLACE_ITEM = ITEMS.registerSimpleBlockItem("fireplace", FIREPLACE);
+    public static final DeferredItem<BlockItem> HUMIDIFIER_ITEM = ITEMS.registerSimpleBlockItem("humidifier", HUMIDIFIER);
+    public static final DeferredItem<BlockItem> DEHUMIDIFIER_ITEM = ITEMS.registerSimpleBlockItem("dehumidifier", DEHUMIDIFIER);
+    public static final DeferredItem<BlockItem> COOLER_ITEM = ITEMS.registerSimpleBlockItem("cooler", COOLER);
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GreenhouseControllerBlockEntity>> GREENHOUSE_CONTROLLER_BLOCK_ENTITY =
         BLOCK_ENTITY_TYPES.register(
             "greenhouse_controller",
             () -> BlockEntityType.Builder.of(GreenhouseControllerBlockEntity::new, GREENHOUSE_CONTROLLER.get()).build(null)
         );
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ClimateDeviceBlockEntity>> CLIMATE_DEVICE_BLOCK_ENTITY =
+        BLOCK_ENTITY_TYPES.register(
+            "climate_device",
+            () -> BlockEntityType.Builder.of(
+                ClimateDeviceBlockEntity::new,
+                FIREPLACE.get(),
+                HUMIDIFIER.get(),
+                DEHUMIDIFIER.get(),
+                COOLER.get()
+            ).build(null)
+        );
     public static final DeferredHolder<MenuType<?>, MenuType<GreenhouseControllerMenu>> GREENHOUSE_CONTROLLER_MENU =
         MENU_TYPES.register("greenhouse_controller", () -> IMenuTypeExtension.create(GreenhouseControllerMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<ClimateDeviceMenu>> CLIMATE_DEVICE_MENU =
+        MENU_TYPES.register("climate_device", () -> IMenuTypeExtension.create(ClimateDeviceMenu::new));
 
     public SeasonGreenhouse(IEventBus modEventBus, ModContainer modContainer) {
         BLOCKS.register(modEventBus);
@@ -55,6 +102,10 @@ public class SeasonGreenhouse {
     private void addCreative(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
             event.accept(GREENHOUSE_CONTROLLER_ITEM);
+            event.accept(FIREPLACE_ITEM);
+            event.accept(HUMIDIFIER_ITEM);
+            event.accept(DEHUMIDIFIER_ITEM);
+            event.accept(COOLER_ITEM);
         }
     }
 }

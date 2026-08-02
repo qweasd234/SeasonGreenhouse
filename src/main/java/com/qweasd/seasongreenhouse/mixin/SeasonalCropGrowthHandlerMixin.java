@@ -1,9 +1,9 @@
 package com.qweasd.seasongreenhouse.mixin;
 
-import com.qweasd.seasongreenhouse.GreenhouseCropRules;
-import com.qweasd.seasongreenhouse.GreenhouseEnvironment;
-import com.qweasd.seasongreenhouse.GreenhouseEnvironmentManager;
-import com.qweasd.seasongreenhouse.GreenhouseGrowthController;
+import com.qweasd.seasongreenhouse.greenhouse.GreenhouseCropRules;
+import com.qweasd.seasongreenhouse.greenhouse.GreenhouseEnvironment;
+import com.qweasd.seasongreenhouse.greenhouse.GreenhouseEnvironmentManager;
+import com.qweasd.seasongreenhouse.greenhouse.GreenhouseGrowthController;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
