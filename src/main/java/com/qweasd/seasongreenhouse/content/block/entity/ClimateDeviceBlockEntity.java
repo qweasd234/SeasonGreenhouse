@@ -27,11 +27,13 @@ import net.neoforged.neoforge.client.extensions.IMenuProviderExtension;
 public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity implements IMenuProviderExtension {
     public static final int SLOT_COUNT = 1;
     public static final int DATA_COUNT = 3;
+    private static final long CONSUMPTION_PRECISION = 1_000_000L;
 
     private NonNullList<ItemStack> items = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);
     private int remainingTime;
     private int totalTime;
-    private int strength = 1;
+    private int adjustmentAmount = 1;
+    private long consumptionAccumulator;
 
     private final ContainerData data = new ContainerData() {
         @Override
@@ -39,7 +41,7 @@ public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity imp
             return switch (index) {
                 case 0 -> remainingTime;
                 case 1 -> totalTime;
-                case 2 -> strength;
+                case 2 -> adjustmentAmount;
                 default -> 0;
             };
         }
@@ -48,7 +50,7 @@ public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity imp
         public void set(int index, int value) {
             if (index == 0) remainingTime = value;
             if (index == 1) totalTime = value;
-            if (index == 2) strength = clampStrength(value);
+            if (index == 2) adjustmentAmount = clampAdjustment(value);
         }
 
         @Override
@@ -68,21 +70,25 @@ public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity imp
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, ClimateDeviceBlockEntity device) {
-        device.strength = clampStrength(device.strength);
+        device.adjustmentAmount = device.clampAdjustment(device.adjustmentAmount);
         if (!GreenhouseEnvironmentManager.isInsideRegisteredGreenhouse(level, pos)) {
             if (state.getValue(BlockStateProperties.ENABLED)) {
                 level.setBlock(pos, state.setValue(BlockStateProperties.ENABLED, false), Block.UPDATE_ALL);
             }
             return;
         }
-        boolean wasRunning = device.remainingTime > 0;
+        boolean wasRunning = device.remainingTime > 0 && device.adjustmentAmount > 0;
         if (wasRunning) {
-            device.remainingTime = Math.max(0, device.remainingTime - device.strength);
+            double multiplier = Config.deviceConsumptionMultiplier(device.deviceType(), device.adjustmentAmount);
+            device.consumptionAccumulator += Math.round(multiplier * CONSUMPTION_PRECISION);
+            long consumedTime = device.consumptionAccumulator / CONSUMPTION_PRECISION;
+            device.consumptionAccumulator %= CONSUMPTION_PRECISION;
+            device.remainingTime = (int) Math.max(0L, device.remainingTime - consumedTime);
         }
-        if (device.remainingTime <= 0) {
+        if (device.remainingTime <= 0 && device.adjustmentAmount > 0) {
             device.tryStart();
         }
-        boolean running = device.remainingTime > 0;
+        boolean running = device.remainingTime > 0 && device.adjustmentAmount > 0;
         if (running != wasRunning || running != state.getValue(BlockStateProperties.ENABLED)) {
             level.setBlock(pos, state.setValue(BlockStateProperties.ENABLED, running), Block.UPDATE_ALL);
         }
@@ -101,11 +107,12 @@ public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity imp
         }
         remainingTime = duration;
         totalTime = duration;
+        consumptionAccumulator = 0;
         setChanged();
     }
 
     private int operationDuration(ItemStack stack) {
-        return Config.deviceOperationDuration(deviceType(), stack);
+        return adjustmentAmount > 0 ? Config.deviceOperationDuration(deviceType(), stack) : 0;
     }
 
     private ItemStack operationRemainder(ItemStack stack) {
@@ -121,31 +128,31 @@ public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity imp
         return data;
     }
 
-    public int strength() {
-        return strength;
+    public int adjustmentAmount() {
+        return adjustmentAmount;
     }
 
-    public void setStrength(int strength) {
-        this.strength = clampStrength(strength);
+    public void setAdjustmentAmount(int adjustmentAmount) {
+        this.adjustmentAmount = clampAdjustment(adjustmentAmount);
         setChanged();
     }
 
     public float temperatureChange() {
-        return Config.deviceTemperatureChange(deviceType(), strength);
+        return Config.deviceTemperatureChange(deviceType(), adjustmentAmount);
     }
 
     public float humidityChange() {
-        return Config.deviceHumidityChange(deviceType(), strength);
+        return Config.deviceHumidityChange(deviceType(), adjustmentAmount);
     }
 
-    private static int clampStrength(int strength) {
-        return Math.max(1, Math.min(Config.maxDeviceStrength(), strength));
+    private int clampAdjustment(int adjustmentAmount) {
+        return Math.max(0, Math.min(Config.deviceMaximumAdjustment(deviceType()), adjustmentAmount));
     }
 
     @Override
     public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer) {
         buffer.writeVarInt(deviceType().ordinal());
-        buffer.writeVarInt(Config.maxDeviceStrength());
+        buffer.writeVarInt(Config.deviceMaximumAdjustment(deviceType()));
         buffer.writeInt(Math.round(Config.deviceTemperatureChange(deviceType(), 1) * 100.0F));
         buffer.writeInt(Math.round(Config.deviceHumidityChange(deviceType(), 1) * 100.0F));
     }
@@ -182,7 +189,20 @@ public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity imp
         ContainerHelper.loadAllItems(tag, items, registries);
         remainingTime = tag.getInt("RemainingTime");
         totalTime = tag.getInt("TotalTime");
-        strength = clampStrength(tag.contains("Strength") ? tag.getInt("Strength") : 1);
+        if (tag.contains("ConsumptionAccumulatorMicros")) {
+            consumptionAccumulator = Math.max(0L, tag.getLong("ConsumptionAccumulatorMicros"));
+        } else {
+            int oldAccumulator = Math.max(0, tag.getInt("ConsumptionAccumulator"));
+            int oldDenominator = Config.deviceNormalConsumptionAdjustment(deviceType());
+            consumptionAccumulator = Math.round(
+                (double) oldAccumulator / oldDenominator * CONSUMPTION_PRECISION
+            );
+        }
+        consumptionAccumulator %= CONSUMPTION_PRECISION;
+        int savedAdjustment = tag.contains("AdjustmentAmount")
+            ? tag.getInt("AdjustmentAmount")
+            : tag.contains("Strength") ? tag.getInt("Strength") : 1;
+        adjustmentAmount = clampAdjustment(savedAdjustment);
     }
 
     @Override
@@ -191,6 +211,7 @@ public final class ClimateDeviceBlockEntity extends BaseContainerBlockEntity imp
         ContainerHelper.saveAllItems(tag, items, registries);
         tag.putInt("RemainingTime", remainingTime);
         tag.putInt("TotalTime", totalTime);
-        tag.putInt("Strength", strength);
+        tag.putLong("ConsumptionAccumulatorMicros", consumptionAccumulator);
+        tag.putInt("AdjustmentAmount", adjustmentAmount);
     }
 }

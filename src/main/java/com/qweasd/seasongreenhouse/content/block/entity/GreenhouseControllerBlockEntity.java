@@ -122,7 +122,11 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
         interiorSize = interior.size();
         if (sealed) {
             EnvironmentModifiers modifiers = calculateEnvironmentModifiers(level, interior);
-            applyClimateAdjustment(baselineTemperature, baselineHumidity, modifiers);
+            if (modifiers.creativeRegulator()) {
+                lockClimateToTargetSeason(baselineTemperature, modifiers);
+            } else {
+                applyClimateAdjustment(baselineTemperature, baselineHumidity, modifiers);
+            }
             lightPercent = calculateLightPercent(level, interior);
         } else {
             if (Config.automaticClimateAdjustmentEnabled()) {
@@ -146,6 +150,7 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
         float totalCooling = 0.0F;
         float totalHumidifying = 0.0F;
         float totalDehumidifying = 0.0F;
+        boolean creativeRegulator = false;
         BlockPos.MutableBlockPos candidate = new BlockPos.MutableBlockPos();
 
         for (long packedPos : interior) {
@@ -154,6 +159,9 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
                 candidate.setWithOffset(interiorPos, direction);
                 if (!checked.add(candidate.asLong()) || !level.isLoaded(candidate)) continue;
                 BlockState state = level.getBlockState(candidate);
+                if (state.is(SeasonGreenhouse.CREATIVE_GREENHOUSE_REGULATOR.get())) {
+                    creativeRegulator = true;
+                }
                 EnvironmentModifiers effect = climateEffect(level, candidate, state);
                 totalHeating += Math.max(0.0F, effect.temperatureDelta());
                 totalCooling += Math.max(0.0F, -effect.temperatureDelta());
@@ -163,6 +171,9 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
 
             if (!checked.add(packedPos)) continue;
             BlockState state = level.getBlockState(interiorPos);
+            if (state.is(SeasonGreenhouse.CREATIVE_GREENHOUSE_REGULATOR.get())) {
+                creativeRegulator = true;
+            }
             EnvironmentModifiers effect = climateEffect(level, interiorPos, state);
             totalHeating += Math.max(0.0F, effect.temperatureDelta());
             totalCooling += Math.max(0.0F, -effect.temperatureDelta());
@@ -172,8 +183,18 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
 
         return new EnvironmentModifiers(
             totalHeating - totalCooling,
-            totalHumidifying - totalDehumidifying
+            totalHumidifying - totalDehumidifying,
+            creativeRegulator
         );
+    }
+
+    private void lockClimateToTargetSeason(float baselineTemperature, EnvironmentModifiers modifiers) {
+        GreenhouseSeasonProfile target = targetSeason();
+        temperature = (target.minimumTemperature() + target.maximumTemperature()) * 0.5F;
+        humidity = (target.minimumHumidity() + target.maximumHumidity()) * 0.5F;
+        appliedBlockTemperatureDelta = modifiers.temperatureDelta();
+        appliedBlockHumidityDelta = modifiers.humidityDelta();
+        appliedBaselineTemperature = baselineTemperature;
     }
 
     private void applyClimateAdjustment(
@@ -211,16 +232,20 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
     }
 
     private static EnvironmentModifiers climateEffect(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.is(SeasonGreenhouse.CREATIVE_GREENHOUSE_REGULATOR.get())) {
+            return EnvironmentModifiers.NONE;
+        }
         if (state.getBlock() instanceof ClimateDeviceBlock) {
-            if (!state.getValue(BlockStateProperties.ENABLED)) return new EnvironmentModifiers(0.0F, 0.0F);
+            if (!state.getValue(BlockStateProperties.ENABLED)) return EnvironmentModifiers.NONE;
             if (level.getBlockEntity(pos) instanceof ClimateDeviceBlockEntity device) {
-                return new EnvironmentModifiers(device.temperatureChange(), device.humidityChange());
+                return new EnvironmentModifiers(device.temperatureChange(), device.humidityChange(), false);
             }
-            return new EnvironmentModifiers(0.0F, 0.0F);
+            return EnvironmentModifiers.NONE;
         }
         return new EnvironmentModifiers(
             heatingEffect(state) - Config.coolingEffect(state),
-            Config.humidifyingEffect(state) - Config.dehumidifyingEffect(state)
+            Config.humidifyingEffect(state) - Config.dehumidifyingEffect(state),
+            false
         );
     }
 
@@ -329,7 +354,8 @@ public final class GreenhouseControllerBlockEntity extends BaseContainerBlockEnt
         targetSeasonName = seasons.get(targetSeasonId).name();
     }
 
-    private record EnvironmentModifiers(float temperatureDelta, float humidityDelta) {
+    private record EnvironmentModifiers(float temperatureDelta, float humidityDelta, boolean creativeRegulator) {
+        private static final EnvironmentModifiers NONE = new EnvironmentModifiers(0.0F, 0.0F, false);
     }
 }
 

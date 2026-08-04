@@ -19,7 +19,7 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
     private final Container container;
     private final ContainerData data;
     private final ClimateDeviceType deviceType;
-    private final int maximumStrength;
+    private final int maximumAdjustment;
     private final float baseTemperatureChange;
     private final float baseHumidityChange;
 
@@ -34,7 +34,7 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
             opening.container(),
             opening.data(),
             opening.deviceType(),
-            opening.maximumStrength(),
+            opening.maximumAdjustment(),
             opening.baseTemperatureChange(),
             opening.baseHumidityChange()
         );
@@ -53,7 +53,7 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
             container,
             data,
             deviceType,
-            Config.maxDeviceStrength(),
+            Config.deviceMaximumAdjustment(deviceType),
             Config.deviceTemperatureChange(deviceType, 1),
             Config.deviceHumidityChange(deviceType, 1)
         );
@@ -65,7 +65,7 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
         Container container,
         ContainerData data,
         ClimateDeviceType deviceType,
-        int maximumStrength,
+        int maximumAdjustment,
         float baseTemperatureChange,
         float baseHumidityChange
     ) {
@@ -75,7 +75,7 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
         this.container = container;
         this.data = data;
         this.deviceType = deviceType;
-        this.maximumStrength = Math.max(1, maximumStrength);
+        this.maximumAdjustment = Math.max(0, maximumAdjustment);
         this.baseTemperatureChange = baseTemperatureChange;
         this.baseHumidityChange = baseHumidityChange;
         container.startOpen(inventory.player);
@@ -94,13 +94,13 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
 
     private static ClientOpeningData readClientOpeningData(Inventory inventory, RegistryFriendlyByteBuf buffer) {
         ClimateDeviceType type = ClimateDeviceType.FIREPLACE;
-        int maximumStrength = 1;
+        int maximumAdjustment = 0;
         float baseTemperatureChange = 0.0F;
         float baseHumidityChange = 0.0F;
         Container container = new SimpleContainer(ClimateDeviceBlockEntity.SLOT_COUNT);
         if (buffer != null && buffer.isReadable()) {
             type = ClimateDeviceType.byId(buffer.readVarInt());
-            maximumStrength = Math.max(1, buffer.readVarInt());
+            maximumAdjustment = Math.max(0, buffer.readVarInt());
             baseTemperatureChange = buffer.readInt() / 100.0F;
             baseHumidityChange = buffer.readInt() / 100.0F;
             var blockEntity = inventory.player.level().getBlockEntity(buffer.readBlockPos());
@@ -110,7 +110,7 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
             container,
             new SimpleContainerData(ClimateDeviceBlockEntity.DATA_COUNT),
             type,
-            maximumStrength,
+            maximumAdjustment,
             baseTemperatureChange,
             baseHumidityChange
         );
@@ -133,27 +133,35 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
         return 1.0F - remainingProgress();
     }
 
-    public int strength() {
-        return Math.max(1, Math.min(maximumStrength, data.get(2)));
+    public int adjustmentAmount() {
+        return Math.max(0, Math.min(maximumAdjustment, data.get(2)));
     }
 
-    public int maximumStrength() {
-        return maximumStrength;
+    public int maximumAdjustment() {
+        return maximumAdjustment;
     }
 
     public float temperatureChange() {
-        return baseTemperatureChange * strength();
+        return temperatureChange(adjustmentAmount());
     }
 
     public float humidityChange() {
-        return baseHumidityChange * strength();
+        return humidityChange(adjustmentAmount());
+    }
+
+    public float temperatureChange(int adjustmentAmount) {
+        return baseTemperatureChange * Math.max(0, Math.min(maximumAdjustment, adjustmentAmount));
+    }
+
+    public float humidityChange(int adjustmentAmount) {
+        return baseHumidityChange * Math.max(0, Math.min(maximumAdjustment, adjustmentAmount));
     }
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id < 1 || id > maximumStrength) return false;
+        if (id < 0 || id > maximumAdjustment) return false;
         if (container instanceof ClimateDeviceBlockEntity device) {
-            device.setStrength(id);
+            device.setAdjustmentAmount(id);
             return true;
         }
         return false;
@@ -190,7 +198,7 @@ public final class ClimateDeviceMenu extends AbstractContainerMenu {
         Container container,
         ContainerData data,
         ClimateDeviceType deviceType,
-        int maximumStrength,
+        int maximumAdjustment,
         float baseTemperatureChange,
         float baseHumidityChange
     ) {

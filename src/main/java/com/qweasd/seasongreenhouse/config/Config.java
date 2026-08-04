@@ -129,11 +129,6 @@ public final class Config {
         List.of("minecraft:sponge=10.0")
     );
 
-    public static final ModConfigSpec.IntValue MAX_DEVICE_STRENGTH = BUILDER
-        .comment("Maximum selectable climate-device strength.")
-        .translation("seasongreenhouse.configuration.maxDeviceStrength")
-        .defineInRange("maxDeviceStrength", 4, 1, 10);
-
     public static final ModConfigSpec.ConfigValue<List<? extends String>> FIREPLACE_CONSUMABLES = itemDurationList(
         "fireplaceConsumables",
         "Items consumed by the fireplace, formatted as item_or_#tag=base_duration_ticks.",
@@ -145,8 +140,12 @@ public final class Config {
             "minecraft:dried_kelp_block=4000"
         )
     );
-    public static final ModConfigSpec.DoubleValue FIREPLACE_TEMPERATURE_CHANGE = deviceEffect(
-        "fireplaceTemperatureChange", 5.0D, "seasongreenhouse.configuration.fireplaceTemperatureChange"
+    public static final ModConfigSpec.IntValue FIREPLACE_TEMPERATURE_CHANGE = deviceEffect(
+        "fireplaceTemperatureChange", 32, "seasongreenhouse.configuration.fireplaceTemperatureChange"
+    );
+    public static final ModConfigSpec.IntValue FIREPLACE_NORMAL_CONSUMPTION_ADJUSTMENT = consumptionBaseline(
+        "fireplaceNormalConsumptionAdjustment",
+        "seasongreenhouse.configuration.fireplaceNormalConsumptionAdjustment"
     );
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> HUMIDIFIER_CONSUMABLES = itemDurationList(
@@ -155,8 +154,12 @@ public final class Config {
         "seasongreenhouse.configuration.humidifierConsumables",
         List.of("minecraft:water_bucket=1200")
     );
-    public static final ModConfigSpec.DoubleValue HUMIDIFIER_HUMIDITY_CHANGE = deviceEffect(
-        "humidifierHumidityChange", 10.0D, "seasongreenhouse.configuration.humidifierHumidityChange"
+    public static final ModConfigSpec.IntValue HUMIDIFIER_HUMIDITY_CHANGE = deviceEffect(
+        "humidifierHumidityChange", 32, "seasongreenhouse.configuration.humidifierHumidityChange"
+    );
+    public static final ModConfigSpec.IntValue HUMIDIFIER_NORMAL_CONSUMPTION_ADJUSTMENT = consumptionBaseline(
+        "humidifierNormalConsumptionAdjustment",
+        "seasongreenhouse.configuration.humidifierNormalConsumptionAdjustment"
     );
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> DEHUMIDIFIER_CONSUMABLES = itemDurationList(
@@ -170,8 +173,12 @@ public final class Config {
             "minecraft:dried_kelp_block=4000"
         )
     );
-    public static final ModConfigSpec.DoubleValue DEHUMIDIFIER_HUMIDITY_CHANGE = deviceEffect(
-        "dehumidifierHumidityChange", -10.0D, "seasongreenhouse.configuration.dehumidifierHumidityChange"
+    public static final ModConfigSpec.IntValue DEHUMIDIFIER_HUMIDITY_CHANGE = deviceEffect(
+        "dehumidifierHumidityChange", 32, "seasongreenhouse.configuration.dehumidifierHumidityChange"
+    );
+    public static final ModConfigSpec.IntValue DEHUMIDIFIER_NORMAL_CONSUMPTION_ADJUSTMENT = consumptionBaseline(
+        "dehumidifierNormalConsumptionAdjustment",
+        "seasongreenhouse.configuration.dehumidifierNormalConsumptionAdjustment"
     );
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> COOLER_CONSUMABLES = itemDurationList(
@@ -186,8 +193,12 @@ public final class Config {
             "minecraft:blue_ice=4800"
         )
     );
-    public static final ModConfigSpec.DoubleValue COOLER_TEMPERATURE_CHANGE = deviceEffect(
-        "coolerTemperatureChange", -5.0D, "seasongreenhouse.configuration.coolerTemperatureChange"
+    public static final ModConfigSpec.IntValue COOLER_TEMPERATURE_CHANGE = deviceEffect(
+        "coolerTemperatureChange", 32, "seasongreenhouse.configuration.coolerTemperatureChange"
+    );
+    public static final ModConfigSpec.IntValue COOLER_NORMAL_CONSUMPTION_ADJUSTMENT = consumptionBaseline(
+        "coolerNormalConsumptionAdjustment",
+        "seasongreenhouse.configuration.coolerNormalConsumptionAdjustment"
     );
 
     public static final ModConfigSpec.ConfigValue<List<? extends String>> GLASS_BLOCKS = BUILDER
@@ -263,10 +274,6 @@ public final class Config {
         return ENABLE_AUTOMATIC_CLIMATE_ADJUSTMENT.getAsBoolean();
     }
 
-    public static int maxDeviceStrength() {
-        return MAX_DEVICE_STRENGTH.getAsInt();
-    }
-
     public static int deviceOperationDuration(ClimateDeviceType type, ItemStack stack) {
         List<? extends String> entries = switch (type) {
             case FIREPLACE -> FIREPLACE_CONSUMABLES.get();
@@ -291,26 +298,57 @@ public final class Config {
         return 0;
     }
 
-    public static float deviceTemperatureChange(ClimateDeviceType type, int strength) {
-        double base = switch (type) {
-            case FIREPLACE -> FIREPLACE_TEMPERATURE_CHANGE.getAsDouble();
-            case COOLER -> COOLER_TEMPERATURE_CHANGE.getAsDouble();
-            case HUMIDIFIER, DEHUMIDIFIER -> 0.0D;
-        };
-        return (float) (base * clampStrength(strength));
+    public static int deviceMaximumAdjustment(ClimateDeviceType type) {
+        return deviceAdjustmentLimit(type);
     }
 
-    public static float deviceHumidityChange(ClimateDeviceType type, int strength) {
-        double base = switch (type) {
-            case HUMIDIFIER -> HUMIDIFIER_HUMIDITY_CHANGE.getAsDouble();
-            case DEHUMIDIFIER -> DEHUMIDIFIER_HUMIDITY_CHANGE.getAsDouble();
-            case FIREPLACE, COOLER -> 0.0D;
+    public static int deviceNormalConsumptionAdjustment(ClimateDeviceType type) {
+        return switch (type) {
+            case FIREPLACE -> FIREPLACE_NORMAL_CONSUMPTION_ADJUSTMENT.getAsInt();
+            case HUMIDIFIER -> HUMIDIFIER_NORMAL_CONSUMPTION_ADJUSTMENT.getAsInt();
+            case DEHUMIDIFIER -> DEHUMIDIFIER_NORMAL_CONSUMPTION_ADJUSTMENT.getAsInt();
+            case COOLER -> COOLER_NORMAL_CONSUMPTION_ADJUSTMENT.getAsInt();
         };
-        return (float) (base * clampStrength(strength));
     }
 
-    private static int clampStrength(int strength) {
-        return Math.max(1, Math.min(maxDeviceStrength(), strength));
+    public static double deviceConsumptionMultiplier(ClimateDeviceType type, int adjustment) {
+        if (adjustment <= 0) {
+            return 0.0D;
+        }
+
+        double ratio = (double) adjustment / deviceNormalConsumptionAdjustment(type);
+        return Math.min(16.0D, 0.25D + 0.75D * Math.pow(ratio, 1.5D));
+    }
+
+    public static float deviceTemperatureChange(ClimateDeviceType type, int adjustment) {
+        int magnitude = clampedAdjustment(type, adjustment);
+        return switch (type) {
+            case FIREPLACE -> magnitude;
+            case COOLER -> -magnitude;
+            case HUMIDIFIER, DEHUMIDIFIER -> 0.0F;
+        };
+    }
+
+    public static float deviceHumidityChange(ClimateDeviceType type, int adjustment) {
+        int magnitude = clampedAdjustment(type, adjustment);
+        return switch (type) {
+            case HUMIDIFIER -> magnitude;
+            case DEHUMIDIFIER -> -magnitude;
+            case FIREPLACE, COOLER -> 0.0F;
+        };
+    }
+
+    private static int deviceAdjustmentLimit(ClimateDeviceType type) {
+        return switch (type) {
+            case FIREPLACE -> FIREPLACE_TEMPERATURE_CHANGE.getAsInt();
+            case HUMIDIFIER -> HUMIDIFIER_HUMIDITY_CHANGE.getAsInt();
+            case DEHUMIDIFIER -> DEHUMIDIFIER_HUMIDITY_CHANGE.getAsInt();
+            case COOLER -> COOLER_TEMPERATURE_CHANGE.getAsInt();
+        };
+    }
+
+    private static int clampedAdjustment(ClimateDeviceType type, int adjustment) {
+        return Math.max(0, Math.min(deviceAdjustmentLimit(type), adjustment));
     }
 
     public static List<GreenhouseSeasonProfile> customSeasons() {
@@ -439,16 +477,27 @@ public final class Config {
         List<String> defaults
     ) {
         return BUILDER
-            .comment(comment, "Duration is measured at strength 1; higher strength consumes it proportionally faster.")
+            .comment(comment, "Duration is the real running time when the device is set to its configured normal-consumption adjustment.")
             .translation(translation)
             .defineListAllowEmpty(name, defaults, () -> "minecraft:coal=1600", Config::isValidItemDuration);
     }
 
-    private static ModConfigSpec.DoubleValue deviceEffect(String name, double defaultValue, String translation) {
+    private static ModConfigSpec.IntValue deviceEffect(String name, int defaultValue, String translation) {
         return BUILDER
-            .comment("Climate change at strength 1. The selected strength multiplies this value.")
+            .comment("Maximum climate adjustment selectable in the device GUI. The slider ranges from 0 to this whole number.")
             .translation(translation)
-            .defineInRange(name, defaultValue, -1000.0D, 1000.0D);
+            .defineInRange(name, defaultValue, 0, 100);
+    }
+
+    private static ModConfigSpec.IntValue consumptionBaseline(String name, String translation) {
+        return BUILDER
+            .comment(
+                "Adjustment value whose item-consumption multiplier is 1.0.",
+                "Multiplier = 0.25 + 0.75 * (selected adjustment / this value)^1.5, capped at 16.",
+                "A selected adjustment of 0 pauses the device and consumes nothing."
+            )
+            .translation(translation)
+            .defineInRange(name, 8, 1, 100);
     }
 
     private static boolean isValidSeasonProfile(Object value) {
