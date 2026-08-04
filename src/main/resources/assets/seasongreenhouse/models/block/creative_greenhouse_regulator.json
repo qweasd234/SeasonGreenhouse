@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "seasongreenhouse:block/creative_greenhouse_regulator_side",
+    "down": "seasongreenhouse:block/creative_greenhouse_regulator_bottom",
+    "up": "seasongreenhouse:block/creative_greenhouse_regulator_top",
+    "north": "seasongreenhouse:block/creative_greenhouse_regulator",
+    "south": "seasongreenhouse:block/creative_greenhouse_regulator_side",
+    "west": "seasongreenhouse:block/creative_greenhouse_regulator_side",
+    "east": "seasongreenhouse:block/creative_greenhouse_regulator_side"
+  }
+}

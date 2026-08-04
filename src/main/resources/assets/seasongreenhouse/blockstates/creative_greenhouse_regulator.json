@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"seasongreenhouse:block/creative_greenhouse_regulator"},"facing=east":{"model":"seasongreenhouse:block/creative_greenhouse_regulator","y":90},"facing=south":{"model":"seasongreenhouse:block/creative_greenhouse_regulator","y":180},"facing=west":{"model":"seasongreenhouse:block/creative_greenhouse_regulator","y":270}}}
